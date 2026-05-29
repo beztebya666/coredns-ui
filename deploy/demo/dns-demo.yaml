@@ -1,0 +1,68 @@
+# Demo workloads that generate realistic, varied DNS traffic so the tracing UI
+# shows multiple resolved client pods AND proper search-path (ndots) walks.
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: dns-demo
+---
+# Two ClusterIP services — a Service name resolves (A record) even with no pods,
+# so short-name lookups succeed after the search-path walk.
+apiVersion: v1
+kind: Service
+metadata: { name: backend, namespace: dns-demo }
+spec:
+  ports: [{ port: 80 }]
+  selector: { app: backend }
+---
+apiVersion: v1
+kind: Service
+metadata: { name: payments, namespace: dns-demo }
+spec:
+  ports: [{ port: 80 }]
+  selector: { app: payments }
+---
+# A real backed service (so its trace shows endpoints too).
+apiVersion: apps/v1
+kind: Deployment
+metadata: { name: backend, namespace: dns-demo }
+spec:
+  replicas: 1
+  selector: { matchLabels: { app: backend } }
+  template:
+    metadata: { labels: { app: backend } }
+    spec:
+      containers:
+        - name: app
+          image: registry.aliyuncs.com/google_containers/pause:3.6
+          resources: { requests: { cpu: "2m", memory: "8Mi" } }
+---
+# Frontend: several pods that continuously resolve short names (→ search-path
+# expansion), in-cluster services, and external names.
+apiVersion: apps/v1
+kind: Deployment
+metadata: { name: frontend, namespace: dns-demo }
+spec:
+  replicas: 3
+  selector: { matchLabels: { app: frontend } }
+  template:
+    metadata: { labels: { app: frontend } }
+    spec:
+      containers:
+        # debian (glibc) so getent honors ndots+search → real search-path walks
+        - name: probe
+          image: docker.io/library/debian:stable-slim
+          command: ["sh", "-c"]
+          args:
+            - |
+              while true; do
+                getent hosts backend           >/dev/null 2>&1
+                getent hosts payments          >/dev/null 2>&1
+                getent hosts web.dns-demo       >/dev/null 2>&1
+                getent hosts github.com         >/dev/null 2>&1
+                getent hosts api.github.com     >/dev/null 2>&1
+                getent hosts kubernetes.default >/dev/null 2>&1
+                sleep 2
+              done
+          resources:
+            requests: { cpu: "5m", memory: "8Mi" }
+            limits: { cpu: "50m", memory: "32Mi" }

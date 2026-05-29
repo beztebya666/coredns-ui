@@ -1,0 +1,25 @@
+# Optional HTTPS ingress for coredns-ui. Requires the `coredns-ui-tls` secret
+# (see README). NOT applied by default.
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: coredns-ui
+  namespace: coredns-ui
+  labels:
+    app.kubernetes.io/name: coredns-ui
+spec:
+  ingressClassName: traefik
+  tls:
+    - hosts: [coredns-ui.local]
+      secretName: coredns-ui-tls
+  rules:
+    - host: coredns-ui.local
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: coredns-ui
+                port:
+                  number: 80

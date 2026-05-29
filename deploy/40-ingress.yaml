@@ -1,0 +1,31 @@
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: coredns-ui
+  namespace: coredns-ui
+  labels:
+    app.kubernetes.io/name: coredns-ui
+spec:
+  ingressClassName: traefik
+  rules:
+    # Catch-all: any host on the node serves coredns-ui (e.g. http://192.168.1.25/).
+    # A friendly hostname is also wired in /etc/hosts by the deploy script.
+    - host: coredns-ui.local
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: coredns-ui
+                port:
+                  number: 80
+    - http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: coredns-ui
+                port:
+                  number: 80

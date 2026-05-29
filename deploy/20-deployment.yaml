@@ -1,0 +1,101 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: coredns-ui
+  namespace: coredns-ui
+  labels:
+    app.kubernetes.io/name: coredns-ui
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: coredns-ui
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: coredns-ui
+    spec:
+      serviceAccountName: coredns-ui
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 10001
+      initContainers:
+        # make the shared hostPath dir writable so coredns-ui (uid 10001) can
+        # create the dnstap unix socket and the CoreDNS pod (other uid) can connect
+        - name: fix-dnstap-perms
+          image: docker.io/library/alpine:3.19
+          imagePullPolicy: IfNotPresent
+          command: ["sh", "-c", "mkdir -p /sock && chmod 0777 /sock"]
+          securityContext:
+            runAsUser: 0
+            runAsNonRoot: false
+          volumeMounts:
+            - name: dnstap-sock
+              mountPath: /sock
+      containers:
+        - name: coredns-ui
+          image: docker.io/library/coredns-ui:1.0
+          imagePullPolicy: Never   # image is imported directly into containerd (k8s.io ns)
+          env:
+            - name: LISTEN_ADDR
+              value: ":8080"
+            - name: UI_NAMESPACE
+              value: "coredns-ui"
+            - name: SCRAPE_INTERVAL
+              value: "5s"
+            - name: PROMETHEUS_URL
+              value: "http://prometheus.monitoring.svc.cluster.local:9090"
+            - name: DNSTAP_ADDR
+              value: "/var/lib/coredns-dnstap/dnstap.sock"
+            - name: DNSTAP_TARGET
+              value: "/var/lib/coredns-dnstap/dnstap.sock"
+            - name: HOST_RESOLV_PATH
+              value: "/host/etc/resolv.conf"
+          ports:
+            - name: http
+              containerPort: 8080
+          readinessProbe:
+            httpGet: { path: /api/health, port: 8080 }
+            initialDelaySeconds: 3
+            periodSeconds: 10
+          livenessProbe:
+            httpGet: { path: /api/health, port: 8080 }
+            initialDelaySeconds: 10
+            periodSeconds: 20
+          resources:
+            requests: { cpu: "50m", memory: "64Mi" }
+            limits: { cpu: "500m", memory: "512Mi" }
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities: { drop: ["ALL"] }
+          volumeMounts:
+            - name: host-resolv
+              mountPath: /host/etc/resolv.conf
+              readOnly: true
+            - name: dnstap-sock
+              mountPath: /var/lib/coredns-dnstap
+      volumes:
+        - name: host-resolv
+          hostPath:
+            path: /etc/resolv.conf
+            type: File
+        - name: dnstap-sock
+          hostPath:
+            path: /var/lib/coredns-dnstap
+            type: DirectoryOrCreate
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: coredns-ui
+  namespace: coredns-ui
+  labels:
+    app.kubernetes.io/name: coredns-ui
+spec:
+  selector:
+    app.kubernetes.io/name: coredns-ui
+  ports:
+    - name: http
+      port: 80
+      targetPort: 8080
