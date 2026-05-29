@@ -21,7 +21,10 @@ export function CommandPalette() {
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "k") {
+      // ⌘/Ctrl+K — also matches the same physical key in other layouts
+      // (e.g. Cyrillic "л") via both e.key and the layout-independent e.code.
+      const key = e.key.toLowerCase();
+      if ((e.metaKey || e.ctrlKey) && (key === "k" || key === "л" || e.code === "KeyK")) {
         e.preventDefault();
         usePalette.getState().toggle();
       }
@@ -36,7 +39,8 @@ export function CommandPalette() {
     <Dialog.Root open={open} onOpenChange={setOpen}>
       <Dialog.Portal>
         <Dialog.Overlay className="fixed inset-0 z-[90] bg-black/55" />
-        <Dialog.Content className="fixed left-1/2 top-[16%] z-[91] w-[92%] max-w-xl -translate-x-1/2 overflow-hidden rounded-xl border bg-popover shadow-[0_30px_80px_-20px_rgb(0_0_0/0.8)] animate-in">
+        <div className="pointer-events-none fixed inset-0 z-[91] flex items-start justify-center px-4 pt-[16vh]">
+        <Dialog.Content className="pointer-events-auto w-full max-w-xl overflow-hidden rounded-xl border bg-popover shadow-[0_30px_80px_-20px_rgb(0_0_0/0.8)] animate-in">
           <Dialog.Title className="sr-only">Command menu</Dialog.Title>
           <Command label="Command menu" className="w-full">
             <div className="flex items-center gap-2 border-b px-4">
@@ -71,6 +75,7 @@ export function CommandPalette() {
             </Command.List>
           </Command>
         </Dialog.Content>
+        </div>
       </Dialog.Portal>
     </Dialog.Root>
   );
