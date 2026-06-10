@@ -1,12 +1,17 @@
 import React from "react";
 import ReactDOM from "react-dom/client";
-import { createBrowserRouter, RouterProvider } from "react-router-dom";
+import { createBrowserRouter, createHashRouter, RouterProvider } from "react-router-dom";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { TooltipProvider } from "./components/ui/Tooltip";
 import { App } from "./App";
 import { NAV_FLAT } from "./nav";
 import { applyTheme, useSettings } from "./lib/store";
+import { isDemo, installDemo } from "./lib/demo";
+import { DemoBanner } from "./components/DemoBanner";
 import "./index.css";
+
+// Demo build: swap in the in-browser mock backend before anything fetches.
+if (isDemo()) installDemo();
 
 import { Overview } from "./pages/Overview";
 import { Traffic } from "./pages/Traffic";
@@ -54,7 +59,7 @@ const PAGES: Record<string, React.ComponentType> = {
   settings: SettingsPage,
 };
 
-const router = createBrowserRouter([
+const router = (isDemo() ? createHashRouter : createBrowserRouter)([
   {
     element: <App />,
     children: NAV_FLAT.map((it) =>
@@ -76,6 +81,7 @@ ReactDOM.createRoot(document.getElementById("root")!).render(
     <QueryClientProvider client={queryClient}>
       <TooltipProvider>
         <RouterProvider router={router} />
+        {isDemo() && <DemoBanner />}
       </TooltipProvider>
     </QueryClientProvider>
   </React.StrictMode>
